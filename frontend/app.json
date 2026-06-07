@@ -1,0 +1,28 @@
+{
+  "expo": {
+    "name": "NoteMaster",
+    "slug": "quicker-notes",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "quickernotes",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "resizeMode": "contain",
+      "backgroundColor": "#F4F1E6"
+    },
+    "assetBundlePatterns": ["**/*"],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.quickernotes.app"
+    },
+    "android": {
+      "package": "com.quickernotes.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#F4F1E6"
+      }
+    },
+    "web": {
+      "bundler": "metro"
+    }
+  }
+}
