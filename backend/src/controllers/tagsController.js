@@ -20,8 +20,8 @@ function cleanName(raw) {
  * explicitly via the tag manager.
  */
 async function listTags(req, res) {
-  const [rows] = await pool.query('SELECT * FROM tags WHERE user_id = ? ORDER BY id ASC', [req.userId]);
-  return res.json({ tags: rows.map(publicTag) });
+  const result = await pool.query('SELECT * FROM tags WHERE user_id = $1 ORDER BY id ASC', [req.userId]);
+  return res.json({ tags: result.rows.map(publicTag) });
 }
 
 /**
@@ -34,15 +34,13 @@ async function createTag(req, res) {
   const color = HEX_RE.test(req.body?.color) ? req.body.color : '#FCE38A';
 
   try {
-    const [result] = await pool.query('INSERT INTO tags (user_id, name, color) VALUES (?, ?, ?)', [
-      req.userId,
-      name,
-      color,
-    ]);
-    const [rows] = await pool.query('SELECT * FROM tags WHERE id = ?', [result.insertId]);
-    return res.status(201).json({ tag: publicTag(rows[0]) });
+    const result = await pool.query(
+      'INSERT INTO tags (user_id, name, color) VALUES ($1, $2, $3) RETURNING *',
+      [req.userId, name, color]
+    );
+    return res.status(201).json({ tag: publicTag(result.rows[0]) });
   } catch (err) {
-    if (err.code === 'ER_DUP_ENTRY') {
+    if (err.code === '23505') {
       return res.status(409).json({ error: 'You already have a tag with that name.' });
     }
     throw err;
@@ -55,9 +53,9 @@ async function createTag(req, res) {
  */
 async function updateTag(req, res) {
   const { id } = req.params;
-  const [rows] = await pool.query('SELECT * FROM tags WHERE id = ? AND user_id = ?', [id, req.userId]);
-  if (rows.length === 0) return res.status(404).json({ error: 'Tag not found.' });
-  const existing = rows[0];
+  const found = await pool.query('SELECT * FROM tags WHERE id = $1 AND user_id = $2', [id, req.userId]);
+  if (found.rows.length === 0) return res.status(404).json({ error: 'Tag not found.' });
+  const existing = found.rows[0];
 
   let name = existing.name;
   if (req.body?.name !== undefined) {
@@ -68,11 +66,13 @@ async function updateTag(req, res) {
   const color = HEX_RE.test(req.body?.color) ? req.body.color : existing.color;
 
   try {
-    await pool.query('UPDATE tags SET name = ?, color = ? WHERE id = ?', [name, color, id]);
-    const [updated] = await pool.query('SELECT * FROM tags WHERE id = ?', [id]);
-    return res.json({ tag: publicTag(updated[0]) });
+    const updated = await pool.query(
+      'UPDATE tags SET name = $1, color = $2 WHERE id = $3 RETURNING *',
+      [name, color, id]
+    );
+    return res.json({ tag: publicTag(updated.rows[0]) });
   } catch (err) {
-    if (err.code === 'ER_DUP_ENTRY') {
+    if (err.code === '23505') {
       return res.status(409).json({ error: 'You already have a tag with that name.' });
     }
     throw err;
@@ -84,11 +84,11 @@ async function updateTag(req, res) {
  * Notes that referenced it become untagged (FK ON DELETE SET NULL).
  */
 async function deleteTag(req, res) {
-  const [result] = await pool.query('DELETE FROM tags WHERE id = ? AND user_id = ?', [
+  const result = await pool.query('DELETE FROM tags WHERE id = $1 AND user_id = $2', [
     req.params.id,
     req.userId,
   ]);
-  if (result.affectedRows === 0) return res.status(404).json({ error: 'Tag not found.' });
+  if (result.rowCount === 0) return res.status(404).json({ error: 'Tag not found.' });
   return res.json({ ok: true, id: Number(req.params.id) });
 }
 

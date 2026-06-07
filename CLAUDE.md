@@ -8,10 +8,10 @@ A full-stack note-taking app with a polished, dark, "Gen Z" aesthetic.
 
 - **Frontend:** React Native (Expo) — `frontend/`
 - **Backend:** Node.js + Express — `backend/`
-- **Database:** MySQL
+- **Database:** PostgreSQL
 
 A user signs up / logs in, lands on a notes dashboard, and creates/edits/deletes
-notes. Notes **auto-save** to MySQL as the user types and are sorted by
+notes. Notes **auto-save** to PostgreSQL as the user types and are sorted by
 **pinned first, then last modified descending** (most-recently-edited first).
 The UI supports **light/dark mode** (toggle persists), note **pinning**, and
 in-app dialogs (no browser `alert`/`confirm`).
@@ -26,7 +26,7 @@ QuickerNotes/
 │   ├── server.js             ← app bootstrap, middleware, route mounting
 │   ├── .env.example          ← copy to .env and fill in
 │   └── src/
-│       ├── config/db.js      ← mysql2 connection pool + health check
+│       ├── config/db.js      ← pg (node-postgres) connection pool + health check
 │       ├── db/
 │       │   ├── schema.sql    ← users + notes tables
 │       │   └── init.js       ← `npm run db:init` applies schema.sql
@@ -61,14 +61,20 @@ QuickerNotes/
   every `/api/notes` route is scoped to that user. Passwords hashed with bcrypt.
 - **Every note query is scoped by `user_id`** — never return another user's notes.
   Follow this pattern for any new note endpoint.
-- **`updated_at`** is `ON UPDATE CURRENT_TIMESTAMP` in MySQL — the DB bumps it on
-  every write. The dashboard "sort by last modified" relies on this; don't set it
+- **`updated_at`** is bumped by the `notes_bump_updated_at` trigger (PostgreSQL
+  has no MySQL-style `ON UPDATE CURRENT_TIMESTAMP`). The trigger fires only when a
+  note's **title or content** changes — so `setPin`/`setTag` can update a row
+  without reshuffling the "sort by last modified" order. Don't set `updated_at`
   manually. `updateNote` deliberately **skips no-op writes** so the sort order
   doesn't churn when nothing changed.
+- **Queries use `pg`:** placeholders are `$1, $2, …` (not `?`), `pool.query(...)`
+  resolves to `{ rows, rowCount }`, and inserts/updates use `RETURNING *` to get
+  the row back (there's no `insertId`). The duplicate-key error code is `23505`.
 - **Errors:** wrap async handlers in `asyncHandler(...)` so rejections reach the
   central `errorHandler`. Return `{ error: "message" }` with an appropriate status.
-- **Timestamps** are returned as strings (`dateStrings: true` on the pool) — the
-  client parses them via `utils/date.js`.
+- **Timestamps** are returned as strings (a `pg` type parser overrides OID 1114 so
+  `timestamp` columns come back as `"YYYY-MM-DD HH:MM:SS"` rather than JS `Date`s) —
+  the client parses them via `utils/date.js`.
 
 ### Frontend
 - **Base URL resolution** (`src/api/client.js`): tries to infer the dev machine's
@@ -138,7 +144,9 @@ There is **no test or lint tooling** configured in either package (no
 ## Gotchas
 - The phone can't reach `localhost` — it means the phone itself. Use a LAN IP /
   `EXPO_PUBLIC_API_URL` (see README "Connecting the app to the backend").
-- MySQL must be running before `npm run db:init` / `npm run dev`; the server pings
-  the DB on boot and exits with a clear message if it can't connect.
+- PostgreSQL must be running before `npm run db:init` / `npm run dev`; the server
+  pings the DB on boot and exits with a clear message if it can't connect.
+  `db:init` connects to the maintenance `postgres` database to `CREATE DATABASE`
+  if needed, then applies `schema.sql` to `quicker_notes`.
 - `.env` is gitignored. Never commit secrets; update `.env.example` when adding
   new config keys.

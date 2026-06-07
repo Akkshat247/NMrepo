@@ -1,22 +1,22 @@
 # ⚡ Quicker Notes
 
 A polished, full-stack note-taking app — sign up, jot ideas, and they **save
-themselves** to MySQL as you type. Dark, vibrant, "Gen Z" UI with smooth
+themselves** to PostgreSQL as you type. Dark, vibrant, "Gen Z" UI with smooth
 animations, rounded cards, and a premium feel.
 
 | | |
 |---|---|
 | **Frontend** | React Native (Expo) |
 | **Backend** | Node.js + Express |
-| **Database** | MySQL |
+| **Database** | PostgreSQL |
 | **Auth** | JWT + bcrypt |
 
 ## Features
 
 - 🔐 **Auth** — sign up / log in, sessions persist across app restarts.
 - 🗂️ **Dashboard** — notes in a clean list, each showing title, created date and
-  last-modified time. Sorted by **last modified (ascending)**.
-- ✍️ **Editor with auto-save** — every change is debounced and written to MySQL;
+  last-modified time. Sorted by **pinned first, then last modified (newest first)**.
+- ✍️ **Editor with auto-save** — every change is debounced and written to PostgreSQL;
   a live status shows "Typing… → Saving… → All changes saved".
 - ➕ **Create** notes instantly, 🗑️ **delete** with confirmation (optimistic),
   🚪 **log out** anytime.
@@ -27,7 +27,7 @@ animations, rounded cards, and a premium feel.
 ## Prerequisites
 
 - **Node.js** 18+ and npm
-- **MySQL** 8+ running locally (or reachable)
+- **PostgreSQL** 12+ running locally (or reachable)
 - **Expo Go** app on your phone, or an Android/iOS emulator
   (`npm i -g expo-cli` is optional — `npx expo` works too)
 
@@ -43,13 +43,13 @@ npm install
 cp .env.example .env        # Windows: copy .env.example .env
 ```
 
-Edit `.env` and set your MySQL credentials and a JWT secret:
+Edit `.env` and set your PostgreSQL credentials and a JWT secret:
 
 ```env
 DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_USER=root
-DB_PASSWORD=your_mysql_password
+DB_PORT=5432
+DB_USER=postgres
+DB_PASSWORD=your_postgres_password
 DB_NAME=quicker_notes
 JWT_SECRET=some_long_random_string
 ```
@@ -64,13 +64,14 @@ npm run dev         # starts on http://localhost:4000 with auto-reload
 You should see:
 
 ```
-✓ Connected to MySQL.
+✓ Connected to PostgreSQL.
 🚀 Quicker Notes API listening on http://0.0.0.0:4000
 ```
 
 Quick check: open <http://localhost:4000/api/health> → `{"status":"ok"}`.
 
-> Prefer to run the SQL yourself? `mysql -u root -p < backend/src/db/schema.sql`.
+> Prefer to run the SQL yourself? First `createdb quicker_notes`, then
+> `psql -d quicker_notes -f backend/src/db/schema.sql`.
 
 ---
 
@@ -115,7 +116,7 @@ your firewall allows inbound connections on port 4000.
 
 ```
 QuickerNotes/
-├── backend/    Express API (controllers, routes, MySQL pool, JWT auth)
+├── backend/    Express API (controllers, routes, PostgreSQL pool, JWT auth)
 └── frontend/   Expo app (screens, components, theme, navigation)
 ```
 
@@ -128,8 +129,9 @@ architecture conventions used throughout the codebase.
 
 - **Auto-save**: the editor debounces edits (700ms) and `PUT`s the note; a final
   flush runs when you leave the screen. Empty brand-new notes are auto-discarded.
-- **Sorting**: `GET /api/notes` orders by `updated_at ASC`. MySQL bumps
-  `updated_at` automatically on every write (`ON UPDATE CURRENT_TIMESTAMP`).
+- **Sorting**: `GET /api/notes` orders by `pinned DESC, updated_at DESC` (pinned
+  first, then most-recently-edited). A PostgreSQL trigger (`notes_bump_updated_at`)
+  bumps `updated_at` whenever a note's title or content changes.
 - **Security**: passwords hashed with bcrypt, JWT-protected note routes scoped
   per user, rate-limited auth endpoints, `helmet` headers.
 
@@ -139,7 +141,7 @@ architecture conventions used throughout the codebase.
 
 | Symptom | Fix |
 |---|---|
-| `✗ Could not connect to MySQL` | Is MySQL running? Are `.env` DB creds correct? |
+| `✗ Could not connect to PostgreSQL` | Is PostgreSQL running? Are `.env` DB creds correct? |
 | App shows "Can't reach the server" | Set `EXPO_PUBLIC_API_URL` to your LAN IP; same Wi-Fi; open port 4000. |
 | `db:init` fails on access denied | The `DB_USER` needs permission to create databases. |
 | Changes don't re-sort | The dashboard reloads on focus — pull to refresh to force it. |

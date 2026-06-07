@@ -49,10 +49,10 @@ app.use(errorHandler);
 async function start() {
   try {
     await assertConnection();
-    console.log('✓ Connected to MySQL.');
+    console.log('✓ Connected to PostgreSQL.');
   } catch (err) {
-    console.error('✗ Could not connect to MySQL:', err.message);
-    console.error('  Check your .env credentials and that MySQL is running.');
+    console.error('✗ Could not connect to PostgreSQL:', err.message);
+    console.error('  Check your .env credentials and that PostgreSQL is running.');
     process.exit(1);
   }
 

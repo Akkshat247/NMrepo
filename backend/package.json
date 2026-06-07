@@ -1,7 +1,7 @@
 {
   "name": "quicker-notes-backend",
   "version": "1.0.0",
-  "description": "Backend API for Quicker Notes — Node.js + Express + MySQL",
+  "description": "Backend API for Quicker Notes — Node.js + Express + PostgreSQL",
   "main": "server.js",
   "type": "commonjs",
   "scripts": {
@@ -9,7 +9,12 @@
     "dev": "nodemon server.js",
     "db:init": "node src/db/init.js"
   },
-  "keywords": ["notes", "express", "mysql", "jwt"],
+  "keywords": [
+    "notes",
+    "express",
+    "postgres",
+    "jwt"
+  ],
   "author": "Quicker Notes",
   "license": "MIT",
   "dependencies": {
@@ -21,7 +26,7 @@
     "helmet": "^7.1.0",
     "jsonwebtoken": "^9.0.2",
     "morgan": "^1.10.0",
-    "mysql2": "^3.11.0"
+    "pg": "^8.21.0"
   },
   "devDependencies": {
     "nodemon": "^3.1.4"
